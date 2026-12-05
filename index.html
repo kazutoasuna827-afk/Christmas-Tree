@@ -1,0 +1,530 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Merry Christmas</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #07090d;
+      overflow: hidden;
+      font-family: monospace;
+    }
+    canvas {
+      display: block;
+      width: 100vw;
+      height: 100vh;
+    }
+    #title {
+      position: fixed;
+      top: 22px;
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffd700;
+      font-size: clamp(1.25rem, 4.5vw, 2.5rem);
+      font-weight: bold;
+      letter-spacing: 0.14em;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.85), 0 0 20px rgba(255, 77, 77, 0.65);
+      pointer-events: none;
+      z-index: 10;
+      transition: color 0.3s ease, text-shadow 0.3s ease;
+    }
+    #subtitle {
+      position: fixed;
+      top: clamp(54px, 9vh, 72px);
+      left: 50%;
+      transform: translateX(-50%);
+      color: #ffd700;
+      font-size: clamp(1.25rem, 4.5vw, 2.5rem);
+      font-weight: bold;
+      letter-spacing: 0.14em;
+      text-align: center;
+      white-space: nowrap;
+      text-shadow: 0 0 8px rgba(255, 215, 0, 0.85), 0 0 20px rgba(255, 77, 77, 0.65);
+      pointer-events: none;
+      z-index: 10;
+    }
+    #theme-btn {
+      position: fixed;
+      top: 120px;
+      left: 75%;
+      transform: translateX(-50%);
+      background: rgba(15, 23, 42, 0.78);
+      color: #f8fafc;
+      border: 1px solid rgba(255, 255, 255, 0.25);
+      padding: 8px 18px;
+      border-radius: 999px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      letter-spacing: 0.08em;
+      cursor: pointer;
+      z-index: 10;
+      backdrop-filter: blur(4px);
+      transition: transform 0.15s ease, border-color 0.3s ease;
+    }
+    #theme-btn:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+  </style>
+</head>
+<body>
+  <!-- Edit the text below to customize your greeting & name -->
+  <div id="title"> MERRY CHRISTMAS </div>
+  <div id="subtitle">TO MA BEAUTIFUL BABY✨🎁</div>
+  <div id="title"> MERRY CHRISTMAS </div>
+  <div id="subtitle">TO MA BEAUTIFUL BABY✨🎁</div>
+  <button id="theme-btn">🎨 Theme: Classic</button>
+  <canvas id="c"></canvas>
+
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d", { alpha: false });
+    const titleEl = document.getElementById("title");
+    const themeBtn = document.getElementById("theme-btn");
+    const TAU = Math.PI * 2;
+
+    let w = 0, h = 0;
+    function resize() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 1.5);
+      w = window.innerWidth;
+      h = window.innerHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    // Pre-bake tiny character sprites once for maximum speed
+    const cache = {};
+    function sprite(char, color, glow) {
+      const key = char + color + (glow ? 1 : 0);
+      if (cache[key]) return cache[key];
+      const off = document.createElement("canvas");
+      off.width = off.height = 28;
+      const o = off.getContext("2d");
+      o.font = "bold 17px monospace";
+      o.textAlign = "center";
+      o.textBaseline = "middle";
+      o.fillStyle = color;
+      if (glow) { o.shadowColor = color; o.shadowBlur = 6; }
+      o.fillText(char, 14, 14);
+      return (cache[key] = off);
+    }
+
+    // 4 Festive Color Themes
+    const themes = [
+      {
+        name: "Classic",
+        bg: "#07090d",
+        titleColor: "#ffd700",
+        titleGlow: "0 0 8px rgba(255, 215, 0, 0.85), 0 0 20px rgba(255, 77, 77, 0.65)",
+        needles: ["#2ecc71", "#27ae60", "#58d68d"],
+        bulbs: ["#ff4d4d", "#ffd700", "#4da6ff", "#ff66cc"],
+        garland: ["#ffd700", "#ffffff"],
+        star: "#fff066",
+        trunk: "#b97a57",
+        grid: "#3b4252",
+        snow: "#cbd5e1",
+        gifts: [
+          ["#e74c3c", "#ffd700"],
+          ["#3498db", "#ffffff"],
+          ["#9b59b6", "#ffd700"]
+        ]
+      },
+      {
+        name: "Frozen Ice",
+        bg: "#050b14",
+        titleColor: "#7dd3fc",
+        titleGlow: "0 0 10px rgba(125, 211, 252, 0.9), 0 0 22px rgba(56, 189, 248, 0.7)",
+        needles: ["#38bdf8", "#0ea5e9", "#bae6fd"],
+        bulbs: ["#ffffff", "#e0f2fe", "#818cf8", "#38bdf8"],
+        garland: ["#ffffff", "#7dd3fc"],
+        star: "#ffffff",
+        trunk: "#64748b",
+        grid: "#1e3a5f",
+        snow: "#f0f9ff",
+        gifts: [
+          ["#0284c7", "#ffffff"],
+          ["#6366f1", "#bae6fd"],
+          ["#0ea5e9", "#e0f2fe"]
+        ]
+      },
+      {
+        name: "Royal Gold",
+        bg: "#0d0905",
+        titleColor: "#fde047",
+        titleGlow: "0 0 10px rgba(253, 224, 71, 0.9), 0 0 22px rgba(245, 158, 11, 0.7)",
+        needles: ["#15803d", "#166534", "#22c55e"],
+        bulbs: ["#fde047", "#f59e0b", "#fef08a", "#ffffff"],
+        garland: ["#fde047", "#f59e0b"],
+        star: "#fef08a",
+        trunk: "#92400e",
+        grid: "#451a03",
+        snow: "#fef3c7",
+        gifts: [
+          ["#b91c1c", "#fde047"],
+          ["#d97706", "#ffffff"],
+          ["#78350f", "#fde047"]
+        ]
+      },
+      {
+        name: "Cyber Neon",
+        bg: "#090412",
+        titleColor: "#f472b6",
+        titleGlow: "0 0 10px rgba(244, 114, 182, 0.9), 0 0 22px rgba(34, 211, 238, 0.75)",
+        needles: ["#10b981", "#06b6d4", "#34d399"],
+        bulbs: ["#ff007f", "#00f0ff", "#ffe600", "#bd00ff"],
+        garland: ["#ff007f", "#00f0ff"],
+        star: "#ffe600",
+        trunk: "#701a75",
+        grid: "#3b0764",
+        snow: "#f5d0fe",
+        gifts: [
+          ["#db2777", "#00f0ff"],
+          ["#7c3aed", "#ffe600"],
+          ["#0891b2", "#ff007f"]
+        ]
+      }
+    ];
+
+    let currentTheme = 0;
+    let pts = [];
+    let flake = null;
+    const Y0 = -1.1, Y1 = 1.1, FLOOR = -1.35;
+
+    function buildScene(themeIdx) {
+      const th = themes[themeIdx];
+      pts = [];
+
+      // Update UI colors
+      titleEl.style.color = th.titleColor;
+      titleEl.style.textShadow = th.titleGlow;
+      themeBtn.textContent = `🎨 Theme: ${th.name}`;
+      themeBtn.style.borderColor = th.titleColor;
+
+      // 1. Tree Needles & Ornaments (Updated fuller bottom section)
+      const greens = [
+        sprite("*", th.needles[0], 0),
+        sprite("#", th.needles[1], 0),
+        sprite("+", th.needles[2], 0),
+        
+      ];
+      const bulbs = th.bulbs.map(col => sprite("O", col, 1));
+
+      const totalNeedles = 2400;
+      for (let i = 0; i < totalNeedles; i++) {
+        const t = Math.pow(i / totalNeedles, 2.2);
+        const y = Y0 + t * (Y1 - Y0);
+        const maxR = 1.12 * Math.pow(1 - t, 0.82);
+        const r = maxR * Math.pow((Math.sin(i * 12.9898) * 43758.5453) % 1 + 1, 0.4) * 0.74;
+        const a = i * 3.39996;
+        const droop = -0.10 * r;
+
+        pts.push({
+          x: r * Math.cos(a),
+          y: y + droop,
+          z: r * Math.sin(a),
+          sp: greens[i % greens.length],
+          sz: 1.25
+        });
+
+        if (r > maxR * 0.84 && i % 12 === 0) {
+          pts.push({
+            x: (r + 0.03) * Math.cos(a),
+            y: y + droop,
+            z: (r + 0.03) * Math.sin(a),
+            sp: bulbs[i % bulbs.length],
+            sz: 1.25
+          });
+        }
+      }
+      // 2. Spiral Garland
+      const g1 = sprite("*", th.garland[0], 1);
+      const g2 = sprite("~", th.garland[1], 1);
+      for (let i = 0; i < 220; i++) {
+        const t = i / 220;
+        const y = Y0 + 0.05 + t * (Y1 - Y0 - 0.1);
+        const r = 1.14 * Math.pow(1 - t, 0.82) + 0.03;
+        const a = t * 4.5 * TAU;
+        pts.push({ x: r * Math.cos(a), y, z: r * Math.sin(a), sp: i % 3 ? g1 : g2, sz: 1.1 });
+      }
+      // 2B. Medium-Sized, Symmetrical 3D Ribbon Bows & Ornaments
+      const bowSprites = [
+        sprite("*", th.bulbs[0], 1),
+        sprite("*", th.bulbs[1], 1),
+        sprite("#", th.garland[0], 1)
+      ];
+      const ornamentSprites = th.bulbs.map(col => sprite("@", col, 1));
+
+      // 4 Symmetrical Tiers of Medium 3D Ribbon Bows (20 bows total)
+      const bowTiers = [
+        { t: 0.14, count: 6 },
+        { t: 0.34, count: 6 },
+        { t: 0.54, count: 4 },
+        { t: 0.74, count: 4 }
+      ];
+
+      bowTiers.forEach((tier, tierIdx) => {
+        const y = Y0 + tier.t * (Y1 - Y0);
+        const r = 1.12 * Math.pow(1 - tier.t, 0.82) + 0.028;
+        const bSp = bowSprites[tierIdx % bowSprites.length];
+
+        for (let k = 0; k < tier.count; k++) {
+          const a = (k / tier.count) * TAU + (tierIdx % 2) * (Math.PI / tier.count);
+          const bx = r * Math.cos(a);
+          const by = y - 0.08 * r;
+          const bz = r * Math.sin(a);
+
+          const tx = -Math.sin(a);
+          const tz = Math.cos(a);
+
+          // Medium 11-point symmetrical bow (knot + double loops + tails)
+          pts.push({ x: bx, y: by, z: bz, sp: bSp, sz: 1.2 });
+          // Left & right inner loops
+          pts.push({ x: bx + tx * 0.028, y: by + 0.018, z: bz + tz * 0.028, sp: bSp, sz: 1.08 });
+          pts.push({ x: bx - tx * 0.028, y: by + 0.018, z: bz - tz * 0.028, sp: bSp, sz: 1.08 });
+          pts.push({ x: bx + tx * 0.028, y: by - 0.014, z: bz + tz * 0.028, sp: bSp, sz: 1.04 });
+          pts.push({ x: bx - tx * 0.028, y: by - 0.014, z: bz - tz * 0.028, sp: bSp, sz: 1.04 });
+          // Left & right outer loop tips
+          pts.push({ x: bx + tx * 0.058, y: by + 0.004, z: bz + tz * 0.058, sp: bSp, sz: 1.04 });
+          pts.push({ x: bx - tx * 0.058, y: by + 0.004, z: bz - tz * 0.058, sp: bSp, sz: 1.04 });
+          // Dangling ribbon tails
+          pts.push({ x: bx + tx * 0.020, y: by - 0.038, z: bz + tz * 0.020, sp: bSp, sz: 0.98 });
+          pts.push({ x: bx - tx * 0.020, y: by - 0.038, z: bz - tz * 0.020, sp: bSp, sz: 0.98 });
+          pts.push({ x: bx + tx * 0.030, y: by - 0.066, z: bz + tz * 0.030, sp: bSp, sz: 0.90 });
+          pts.push({ x: bx - tx * 0.030, y: by - 0.066, z: bz - tz * 0.030, sp: bSp, sz: 0.90 });
+        }
+      });
+
+      // 5 Symmetrical Tiers of Medium Round Ornaments (32 baubles total)
+      const baubleTiers = [
+        { t: 0.08, count: 8 },
+        { t: 0.24, count: 8 },
+        { t: 0.44, count: 6 },
+        { t: 0.64, count: 6 },
+        { t: 0.82, count: 4 }
+      ];
+
+      baubleTiers.forEach((tier, tierIdx) => {
+        const y = Y0 + tier.t * (Y1 - Y0);
+        const r = 1.11 * Math.pow(1 - tier.t, 0.82) + 0.03;
+
+        for (let k = 0; k < tier.count; k++) {
+          const a = (k / tier.count) * TAU + ((tierIdx + 1) % 2) * (Math.PI / tier.count);
+          const ox = r * Math.cos(a);
+          const oy = y - 0.08 * r;
+          const oz = r * Math.sin(a);
+          const tx = -Math.sin(a);
+          const tz = Math.cos(a);
+          const oSp = ornamentSprites[(k + tierIdx) % ornamentSprites.length];
+
+          // Medium 9-point round ornament ball
+          const rad = 0.027;
+          pts.push({ x: ox, y: oy, z: oz, sp: oSp, sz: 1.2 });
+          pts.push({ x: ox, y: oy + rad, z: oz, sp: oSp, sz: 1.05 });
+          pts.push({ x: ox, y: oy - rad, z: oz, sp: oSp, sz: 1.05 });
+          pts.push({ x: ox + tx * rad, y: oy, z: oz + tz * rad, sp: oSp, sz: 1.05 });
+          pts.push({ x: ox - tx * rad, y: oy, z: oz - tz * rad, sp: oSp, sz: 1.05 });
+          pts.push({ x: ox + tx * rad * 0.7, y: oy + rad * 0.7, z: oz + tz * rad * 0.7, sp: oSp, sz: 0.98 });
+          pts.push({ x: ox - tx * rad * 0.7, y: oy + rad * 0.7, z: oz - tz * rad * 0.7, sp: oSp, sz: 0.98 });
+          pts.push({ x: ox + tx * rad * 0.7, y: oy - rad * 0.7, z: oz + tz * rad * 0.7, sp: oSp, sz: 0.98 });
+          pts.push({ x: ox - tx * rad * 0.7, y: oy - rad * 0.7, z: oz - tz * rad * 0.7, sp: oSp, sz: 0.98 });
+        }
+      });
+
+
+
+
+      /// 3. Trunk
+      const bark = sprite("|#", th.trunk, 0);
+      for (let y = FLOOR; y <= Y0; y += 0.05) {
+        for (let a = 0; a < TAU; a += TAU / 25) {
+          pts.push({ x: 0.15 * Math.cos(a), y, z: 0.15 * Math.sin(a), sp: bark, sz: 1.05 });
+        }
+      }
+
+      // 4. Top Star
+      const star = sprite("*", th.star, 1);
+      for (let r = 0; r <= 0.14; r += 0.045) {
+        for (let a = 0; a < TAU; a += TAU / 8) {
+          pts.push({ x: r * Math.cos(a), y: Y1 + 0.09 + r * Math.sin(a), z: 0, sp: star, sz: 1.3 });
+        }
+      }
+
+        // 5. 3D Gift Boxes
+      function addGift(cx, cz, size, boxCol, ribCol) {
+        const h = size / 2, step = 0.055;
+        const box = sprite("+", boxCol, 0), rib = sprite("#", ribCol, 1);
+        for (let x = -h; x <= h + 0.01; x += step) {
+          for (let y = 0; y <= size + 0.01; y += step) {
+            for (let z = -h; z <= h + 0.01; z += step) {
+              if (Math.abs(x) < h - 0.02 && y > 0.02 && y < size - 0.02 && Math.abs(z) < h - 0.02) continue;
+              const isRib = Math.abs(x) < step * 0.8 || Math.abs(z) < step * 0.8;
+              pts.push({ x: cx + x, y: FLOOR + y, z: cz + z, sp: isRib ? rib : box, sz: 1.0 });
+            }
+          }
+        }
+      }
+      addGift(0.45, 0.35, 0.24, th.gifts[0][0], th.gifts[0][1]);
+      addGift(-0.45, 0.30, 0.20, th.gifts[1][0], th.gifts[1][1]);
+      addGift(0.10, -0.48, 0.22, th.gifts[2][0], th.gifts[2][1]);
+      // 5. Two Stacks of Three Gift Boxes Outside the Tree + 3D Bows
+      function addGiftBox(cx, baseY, cz, size, boxCol, ribCol, hasBow) {
+        const h = size / 2;
+        const step = 0.045;
+        const box = sprite("#", boxCol, 0);
+        const rib = sprite("*", ribCol, 1);
+
+        for (let x = -h; x <= h + 0.005; x += step) {
+          for (let y = 0; y <= size + 0.005; y += step) {
+            for (let z = -h; z <= h + 0.005; z += step) {
+              const onShell =
+                Math.abs(Math.abs(x) - h) < step * 0.6 ||
+                Math.abs(y - size) < step * 0.6 ||
+                y < step * 0.6 ||
+                Math.abs(Math.abs(z) - h) < step * 0.6;
+              if (!onShell) continue;
+
+              const isRib = Math.abs(x) < step * 0.85 || Math.abs(z) < step * 0.85;
+              pts.push({
+                x: cx + x,
+                y: baseY + y,
+                z: cz + z,
+                sp: isRib ? rib : box,
+                sz: isRib ? 1.12 : 1.0
+              });
+            }
+          }
+        }
+
+        // Add a 3D ribbon bow on top of the box
+        if (hasBow) {
+          const topY = baseY + size + 0.025;
+          pts.push({ x: cx, y: topY, z: cz, sp: rib, sz: 1.35 });
+          pts.push({ x: cx - 0.04, y: topY + 0.025, z: cz, sp: rib, sz: 1.25 });
+          pts.push({ x: cx + 0.04, y: topY + 0.025, z: cz, sp: rib, sz: 1.25 });
+          pts.push({ x: cx, y: topY + 0.025, z: cz - 0.04, sp: rib, sz: 1.25 });
+          pts.push({ x: cx, y: topY + 0.025, z: cz + 0.04, sp: rib, sz: 1.25 });
+          pts.push({ x: cx - 0.065, y: topY + 0.005, z: cz, sp: rib, sz: 1.1 });
+          pts.push({ x: cx + 0.065, y: topY + 0.005, z: cz, sp: rib, sz: 1.1 });
+        }
+      }
+
+      function addGiftStack(cx, cz, sizes, colorOrder) {
+        let currentY = FLOOR;
+        for (let i = 0; i < sizes.length; i++) {
+const s = sizes[i];
+const [boxCol, ribCol] = th.gifts[colorOrder[i] % th.gifts.length];
+const isTopBox = i === sizes.length - 1;
+addGiftBox(cx, currentY, cz, s, boxCol, ribCol, isTopBox);
+currentY += s;
+}
+}
+// Stack 1 (Right-front outside the tree branches: bottom -> middle -> top)
+addGiftStack(1.25, 0.45, [0.28, 0.22, 0.16], [0, 1, 2]);
+// Stack 2 (Left-back outside the tree branches: bottom -> middle -> top)
+addGiftStack(-1.25, -0.45, [0.28, 0.22, 0.16], [1, 2, 0]);
+      // Outer Gift Pyramids (2 boxes on bottom + 1 stacked on top with a bow)
+      function addOuterBox(cx, baseY, cz, size, boxCol, ribCol, hasBow) {
+        const h = size / 2, step = 0.045;
+        const box = sprite("#", boxCol, 0), rib = sprite("*", ribCol, 1);
+        for (let x = -h; x <= h + 0.005; x += step) {
+          for (let y = 0; y <= size + 0.005; y += step) {
+            for (let z = -h; z <= h + 0.005; z += step) {
+              if (Math.abs(x) < h - 0.02 && y > 0.02 && y < size - 0.02 && Math.abs(z) < h - 0.02) continue;
+              const isRib = Math.abs(x) < step * 0.85 || Math.abs(z) < step * 0.85;
+              pts.push({ x: cx + x, y: baseY + y, z: cz + z, sp: isRib ? rib : box, sz: isRib ? 1.12 : 1.0 });
+            }
+          }
+        }
+        if (hasBow) {
+          const topY = baseY + size + 0.025;
+          pts.push({ x: cx, y: topY, z: cz, sp: rib, sz: 1.35 });
+          pts.push({ x: cx - 0.04, y: topY + 0.025, z: cz, sp: rib, sz: 1.25 });
+          pts.push({ x: cx + 0.04, y: topY + 0.025, z: cz, sp: rib, sz: 1.25 });
+          pts.push({ x: cx, y: topY + 0.025, z: cz - 0.04, sp: rib, sz: 1.25 });
+          pts.push({ x: cx, y: topY + 0.025, z: cz + 0.04, sp: rib, sz: 1.25 });
+          pts.push({ x: cx - 0.065, y: topY + 0.005, z: cz, sp: rib, sz: 1.1 });
+          pts.push({ x: cx + 0.065, y: topY + 0.005, z: cz, sp: rib, sz: 1.1 });
+        }
+      }
+
+      // Outer Pyramid 1 (Right side outside the tree)
+      addOuterBox(1.22, FLOOR, 0.30, 0.22, th.gifts[0][0], th.gifts[0][1], false);
+      addOuterBox(1.22, FLOOR, 0.56, 0.22, th.gifts[1][0], th.gifts[1][1], false);
+      addOuterBox(1.22, FLOOR + 0.22, 0.43, 0.20, th.gifts[2][0], th.gifts[2][1], true);
+
+      // Outer Pyramid 2 (Left side outside the tree)
+      addOuterBox(-1.22, FLOOR, -0.30, 0.22, th.gifts[1][0], th.gifts[1][1], false);
+      addOuterBox(-1.22, FLOOR, -0.56, 0.22, th.gifts[2][0], th.gifts[2][1], false);
+      addOuterBox(-1.22, FLOOR + 0.22, -0.43, 0.20, th.gifts[0][0], th.gifts[0][1], true);
+
+// 6. Ground Grid (Expanded slightly to support the outer gift stacks)
+const dot = sprite(".", th.grid, 0);
+for (let gx = -1.7; gx <= 1.7; gx += 0.2) {
+for (let gz = -1.7; gz <= 1.7; gz += 0.2) {
+if (gx * gx + gz * gz <= 2.95) pts.push({ x: gx, y: FLOOR, z: gz, sp: dot, sz: 1.0 });
+}
+}
+      // 7. Snow sprite
+      flake = sprite(".", th.snow, 0);
+    }
+
+    buildScene(currentTheme);
+
+    themeBtn.addEventListener("click", () => {
+      currentTheme = (currentTheme + 1) % themes.length;
+      buildScene(currentTheme);
+    });
+
+    const snow = Array.from({ length: 70 }, () => ({
+      x: (Math.random() - 0.5) * 3.8,
+      y: Math.random() * 3.2 - 1.4,
+      z: (Math.random() - 0.5) * 3.8,
+      v: 0.4 + Math.random() * 0.5
+    }));
+
+let angle = 0;
+let last = performance.now();
+function loop(now) {
+const dt = Math.min((now - last) / 1000, 0.05);
+last = now;
+ctx.fillStyle = themes[currentTheme].bg;
+ctx.fillRect(0, 0, w, h);
+const cos = Math.cos(angle), sin = Math.sin(angle);
+const scale = Math.min(w * 0.22, h * 0.24);
+const baseSz = Math.max(12, scale * 0.09);
+const cx = w * 0.5, cy = h * 0.54;
+// Draw snow
+for (let i = 0; i < snow.length; i++) {
+const s = snow[i];
+s.y -= s.v * dt;
+if (s.y < FLOOR) s.y = 1.7;
+const d = 3.2 / (3.2 - s.z);
+const sz = baseSz * 0.85 * d;
+ctx.drawImage(flake, cx + s.x * scale * d - sz * 0.5, cy - s.y * scale * d - sz * 0.5, sz, sz);
+}
+// Draw tree, garland, gifts & floor
+for (let i = 0; i < pts.length; i++) {
+const p = pts[i];
+const rx = p.x * cos + p.z * sin;
+const rz = -p.x * sin + p.z * cos;
+const ty = p.y * 0.96 - rz * 0.18;
+const d = 3.2 / (3.2 - rz);
+const sz = baseSz * p.sz * d;
+ctx.drawImage(p.sp, cx + rx * scale * d - sz * 0.5, cy - ty * scale * d - sz * 0.5, sz, sz);
+}
+angle += 1.4 * dt;
+requestAnimationFrame(loop);
+}
+requestAnimationFrame(loop);
+
+
+  </script>
+</body>
